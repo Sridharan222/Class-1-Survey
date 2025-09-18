@@ -1,0 +1,208 @@
+---
+title: "Untitled"
+author: "Shri"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r}
+#1. Import class one survey data from our Github site (https://github.com/kijohnson/Advanced-Data-Analysis) (The dataset is called ‘Class 1 Survey Fall 2025 2.csv’), calling the R dataframe that you create C1survey.
+
+library(readr)
+library(haven)
+library(dplyr)
+
+c1survey <- read_csv("https://raw.githubusercontent.com/kijohnson/Advanced-Data-Analysis/refs/heads/main/Class%201%20Survey%20Fall%202025%202.csv")
+
+```
+
+2. Determine: a. the number of observations (i.e. the number of people who filled out the survey) and b. the number of variables in the dataframe.
+
+```{r}
+View(c1survey)
+
+# a.58 observations 
+# b.60 variables
+```
+
+
+3. a. Rename the column variables to something shorter and that is descriptive of what the variable is about (for example like_dogs for the ‘Do you like dogs?’ question variable) and b. Display that they are renamed. Hints: You can use either the rename_with function or the names function. The list of names for time is:
+“id”, “like_cats”, “like_dogs”, “have_desert”, “slogan”, “fav_day”, “larkORowl”, “fav_food”, “fav_drink”, “fav_season”, “fav_month”, “hobby”, “program”, “specialization”, “stat_software”, “R_exp”, “coding_comfort”, “coding_length”, “top_three”, “public_health_interest”, “fav_num”, “bday”, “bmonth”, “country”, “state”, “city”, “highest_educ_level”
+
+
+```{r}
+names(c1survey)[1:27]<- c("id", "like_cats", "like_dogs", "have_desert", "slogan", "fav_day", "larkORowl", "fav_food", "fav_drink", "fav_season", "fav_month", "hobby", "program", "specialization", "stat_software", "R_exp", "coding_comfort", "coding_length", "top_three", "public_health_interest", "fav_num", "bday", "bmonth", "country", "state", "city", "highest_educ_level")
+
+colnames(c1survey)
+```
+
+
+4. Write code to determine and display the number of factor, integer, numerical, and character variables there are in the C1survey dataset. Suggestion: Try to ask ChatGPT for a solution if you are unsure. There is a really short answer to this but we want to see what students come up with!
+
+```{r}
+# Get the class of each column
+var_classes <- sapply(c1survey, class)
+
+# Display the classes
+var_classes
+
+# Count how many are of each type
+table(var_classes)
+```
+```{r}
+#5. a. Using code, check the bday and bmonth variables for any unusual or missing values (hint: use table function). If you find any, b. describe what you will do with the unusual values in a comment before or immediately following the code that does it, and c. after you have cleaned up any unusual values, find the median bday and month. *Note: please make sure that your bday and month variables are numeric before doing statistics
+
+```
+
+```{r}
+## A) Quick scan for odd/missing values
+table(c1survey$bday,   useNA = "ifany")
+table(c1survey$bmonth, useNA = "ifany")
+
+## B) Clean bday
+# Keep first 1–2 digits (e.g., "March 31st" -> 31). Out-of-range -> NA.
+bday_chr <- as.character(c1survey$bday)
+bday_num <- as.integer(sub(".*?(\\d{1,2}).*", "\\1", bday_chr))
+bday_num[!(bday_num %in% 1:31)] <- NA_integer_
+c1survey$bday <- bday_num
+
+## C) Clean bmonth
+# Accept numbers (1–12), full names ("september"), and 3-letter abbr ("sep").
+m_chr <- tolower(trimws(as.character(c1survey$bmonth)))
+m_num <- suppressWarnings(as.integer(m_chr))
+map_full <- setNames(1:12, tolower(month.name))
+map_abb  <- setNames(1:12, tolower(month.abb))
+m_from_full <- unname(map_full[m_chr])
+m_from_abb  <- unname(map_abb[m_chr])
+bmonth_num <- ifelse(!is.na(m_num), m_num,
+                     ifelse(!is.na(m_from_full), m_from_full, m_from_abb))
+bmonth_num[!(bmonth_num %in% 1:12)] <- NA_integer_
+c1survey$bmonth <- as.integer(bmonth_num)
+
+## D) Post-clean check
+table(c1survey$bday,   useNA = "always")
+table(c1survey$bmonth, useNA = "always")
+
+## E) Medians (ignore NAs)
+median_bday   <- median(c1survey$bday,   na.rm = TRUE)
+median_bmonth <- median(c1survey$bmonth, na.rm = TRUE)
+median_bday; median_bmonth
+
+#Comments:
+#I extracted numeric days, dropped out-of-range values (1–31), and converted months from numbers/names/abbreviations to 1–12; then I computed medians with na.rm=TRUE
+```
+
+
+6. a. Create a new variable called bseason that gives the season according to Northern Meteorological season in which respondents were born (winter = 12/1 to 2/29, spring = 3/1 to 5/31, summer = 6/1 to 8/31, fall = 9/1 to 11/30). b. Using the table function, print a table of Seasons in the columns and bmonths in the rows that allows you to check that the coding is correct c. Sum the columns using the addmargins function to answer the question of how many classmates were born in each season? Include your answer in the code.
+
+
+C1survey$bmonth and C1survey$bday are already cleaned and numeric (from Task 5).
+
+
+```{r}
+## --- Q6: Season variable + checks + totals ---------------------------------
+
+## (a) Create bseason by northern meteorological seasons (uses month only)
+# Winter: Dec–Feb; Spring: Mar–May; Summer: Jun–Aug; Fall: Sep–Nov
+c1survey$bseason <- ifelse(is.na(c1survey$bmonth), NA_character_,
+                     ifelse(c1survey$bmonth %in% c(12, 1, 2), "Winter",
+                     ifelse(c1survey$bmonth %in% 3:5,         "Spring",
+                     ifelse(c1survey$bmonth %in% 6:8,         "Summer",
+                     ifelse(c1survey$bmonth %in% 9:11,        "Fall", NA_character_)))) )
+
+# Order levels for nicer tables
+c1survey$bseason <- factor(c1survey$bseason,
+                           levels = c("Winter","Spring","Summer","Fall"))
+
+## (b) Table: rows = bmonth, columns = bseason (quick visual check)
+tab_month_season <- with(c1survey, table(bmonth, bseason, useNA = "ifany"))
+tab_month_season
+
+## (c) Season totals (robust): sum columns directly
+wanted_cols <- intersect(c("Winter","Spring","Summer","Fall"),
+                         colnames(tab_month_season))
+season_totals <- colSums(tab_month_season[, wanted_cols, drop = FALSE], na.rm = TRUE)
+
+cat("\nNumber of classmates born in each season:\n")
+print(season_totals)
+```
+
+
+7. Pick your favorite variable or variables to analyze, come up with a question you want to answer with that variable or variables, generate the code, and provide an answer to your question. Describe what you did using comments (i.e. #’s).
+
+```{r}
+#Which season is the most common birth season among classmates?”
+
+## Q7: Which birth season is most common? 
+
+# 1) Use the cleaned bseason variable from Q6
+table(c1survey$bseason, useNA = "ifany")
+
+# 2) Sort counts to see the most common season
+season_counts <- sort(table(c1survey$bseason), decreasing = TRUE)
+season_counts
+
+# 3) Identify top season
+most_common <- names(season_counts)[1]
+cat("\nAnswer: The most common birth season among classmates is:", most_common, "\n")
+
+# Comment:
+# I counted the number of students in each season using table().
+# Sorting the table shows which season has the highest frequency.
+```
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r pressure, echo=FALSE}
+plot(pressure)
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
