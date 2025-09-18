@@ -32,7 +32,7 @@ c1survey <- read_csv("https://raw.githubusercontent.com/kijohnson/Advanced-Data-
 View(c1survey)
 
 # a.58 observations 
-# b.60 variables
+# b.27 variables
 ```
 
 
